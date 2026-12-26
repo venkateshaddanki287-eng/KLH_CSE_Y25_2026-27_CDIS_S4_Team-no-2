@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-tests/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Local SQLite database runtime files
+backend/data/*.sqlite
+backend/data/*.sqlite-wal
+backend/data/*.sqlite-shm
+backend/data/*.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# AWS CLI runtime state (contains account IDs, ARNs, endpoints)
+infra/aws-cli/aws-state.json
+backend/data/uploads/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

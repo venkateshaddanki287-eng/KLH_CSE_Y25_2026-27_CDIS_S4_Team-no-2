@@ -1,0 +1,87 @@
+# Full containerized CloudSpace stack (MySQL 8.4 + Express API + Nginx/React Frontend).
+# Usage: docker compose up --build
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: cloudspace-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-CloudSpaceRoot!2026}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-cloudspace}
+      MYSQL_USER: ${MYSQL_USER:-cloudspace_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-CloudSpaceDb!2026}
+    # Host port is omitted because data_net is internal-only (mirrors AWS private DB subnets).
+    # To inspect this Compose MySQL container from Workbench, remove `internal: true` on data_net and map 127.0.0.1:3307:3306.
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - data_net
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    container_name: cloudspace-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4000
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      DB_CLIENT: mysql
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: ${MYSQL_USER:-cloudspace_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-CloudSpaceDb!2026}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-cloudspace}
+      MYSQL_SSL: "false"
+      MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
+      ENABLE_DEMO_AUTH: ${ENABLE_DEMO_AUTH:-true}
+      AUTO_SEED: ${AUTO_SEED:-true}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-CloudSpaceDemo!2026}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      S3_BUCKET: ${S3_BUCKET:-}
+      CLOUDWATCH_EMF_ENABLED: ${CLOUDWATCH_EMF_ENABLED:-false}
+      CLOUDWATCH_NAMESPACE: ${CLOUDWATCH_NAMESPACE:-CloudSpace/SaaS}
+    volumes:
+      - uploads_data:/app/data/uploads
+    ports:
+      - "127.0.0.1:4001:4000"
+    networks:
+      - app_net
+      - data_net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    container_name: cloudspace-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    networks:
+      - app_net
+
+networks:
+  app_net:
+    driver: bridge
+  data_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  mysql_data:
+  uploads_data:
